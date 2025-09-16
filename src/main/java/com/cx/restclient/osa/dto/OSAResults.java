@@ -1,6 +1,8 @@
 package com.cx.restclient.osa.dto;
 
-import com.cx.restclient.cxArm.dto.Violation;
+import com.cx.restclient.cxArm.dto.Policy;
+import com.cx.restclient.dto.Results;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import java.io.Serializable;
 import java.util.ArrayList;
@@ -9,11 +11,13 @@ import java.util.List;
 import java.util.Map;
 
 import static com.cx.restclient.common.ShragaUtils.formatDate;
+import static com.cx.restclient.cxArm.utils.CxARMUtils.getPolicyList;
 
 /**
  * Created by Galn on 07/02/2018.
  */
-public class OSAResults implements Serializable {
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class OSAResults extends Results implements Serializable {
     private String osaScanId;
     private OSASummaryResults results;
     private List<Library> osaLibraries;
@@ -21,6 +25,7 @@ public class OSAResults implements Serializable {
     private OSAScanStatus osaScanStatus;
     private String osaProjectSummaryLink;
     private boolean osaResultsReady = false;
+    private List<CVEReportTableRow> osaCriticalCVEReportTable = new ArrayList<CVEReportTableRow>();
     private List<CVEReportTableRow> osaHighCVEReportTable = new ArrayList<CVEReportTableRow>();
     private List<CVEReportTableRow> osaMediumCVEReportTable = new ArrayList<CVEReportTableRow>();
     private List<CVEReportTableRow> osaLowCVEReportTable = new ArrayList<CVEReportTableRow>();
@@ -28,9 +33,7 @@ public class OSAResults implements Serializable {
     private String scanStartTime;
     private String scanEndTime;
 
-    private List<String> osaPolicies = new ArrayList<>();
-    private List<Violation> osaViolations = new ArrayList<>();
-
+    private List<Policy> osaPolicies = new ArrayList<>();
 
     public OSAResults() {
     }
@@ -109,6 +112,10 @@ public class OSAResults implements Serializable {
     public void setOsaScanId(String osaScanId) {
         this.osaScanId = osaScanId;
     }
+    
+    public List<CVEReportTableRow> getOsaCriticalCVEReportTable() {
+        return osaCriticalCVEReportTable;
+    }
 
     public List<CVEReportTableRow> getOsaHighCVEReportTable() {
         return osaHighCVEReportTable;
@@ -146,7 +153,10 @@ public class OSAResults implements Serializable {
         }
 
         for (CVEReportTableRow row : cveMap.values()) {
-            if ("High".equals(row.getSeverity())) {
+        	if ("Critical".equals(row.getSeverity())) {
+                osaCriticalCVEReportTable.add(row);
+            }
+        	else if ("High".equals(row.getSeverity())) {
                 osaHighCVEReportTable.add(row);
             } else if ("Medium".equals(row.getSeverity())) {
                 osaMediumCVEReportTable.add(row);
@@ -160,6 +170,10 @@ public class OSAResults implements Serializable {
     public void setDates(OSAScanStatus status) {
         this.scanStartTime = formatDate(status.getStartAnalyzeTime(), "yyyy-MM-dd'T'HH:mm:ss.SSSSSSS", "dd/MM/yy HH:mm");
         this.scanEndTime = formatDate(status.getEndAnalyzeTime(), "yyyy-MM-dd'T'HH:mm:ss.SSSSSSS", "dd/MM/yy HH:mm");
+    }
+    
+    public void setOsaCriticalCVEReportTable(List<CVEReportTableRow> osaCriticalCVEReportTable) {
+        this.osaCriticalCVEReportTable = osaCriticalCVEReportTable;
     }
 
     public void setOsaHighCVEReportTable(List<CVEReportTableRow> osaHighCVEReportTable) {
@@ -182,23 +196,15 @@ public class OSAResults implements Serializable {
         this.scanEndTime = scanEndTime;
     }
 
-    public List<Violation> getOsaViolations() {
-        return osaViolations;
+    public void addPolicy(Policy policy) {
+        this.osaPolicies.addAll(getPolicyList(policy));
     }
 
-    public void setOsaViolations(List<Violation> osaViolations) {
-        this.osaViolations = osaViolations;
-    }
-
-    public void addAllViolations(List<Violation> violations) {
-        this.osaViolations.addAll(violations);
-    }
-
-    public List<String> getOsaPolicies() {
+    public List<Policy> getOsaPolicies() {
         return osaPolicies;
     }
 
-    public void setOsaPolicies(List<String> osaPolicies) {
+    public void setOsaPolicies(List<Policy> osaPolicies) {
         this.osaPolicies = osaPolicies;
     }
 }

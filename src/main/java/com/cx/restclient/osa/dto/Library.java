@@ -1,20 +1,23 @@
 package com.cx.restclient.osa.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.io.Serializable;
 
-/**
- * Created by zoharby on 09/01/2017.
- */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class Library implements Serializable {
 
     private String id;//:"36b32b00-9ee6-4e2f-85c9-3f03f26519a9",
     private String name;//:"lib-name",
     private String version;//:"lib-version",
+    @JsonProperty("criticalUniqueVulnerabilityCount")
+    private int criticalVulnerabilityCount;//:1,
+    @JsonProperty("highUniqueVulnerabilityCount")
     private int highVulnerabilityCount;//:1,
+    @JsonProperty("mediumUniqueVulnerabilityCount")
     private int mediumVulnerabilityCount;//:1,
+    @JsonProperty("lowUniqueVulnerabilityCount")
     private int lowVulnerabilityCount;//:1,
     private String newestVersion;//:"1.0.0",
     private String newestVersionReleaseDate;//:"2016-12-19T10:16:19.1206743Z",
@@ -23,7 +26,7 @@ public class Library implements Serializable {
 
 
     public String getId() {
-        return id;
+        return this.id;
     }
 
     public void setId(String id) {
@@ -31,7 +34,7 @@ public class Library implements Serializable {
     }
 
     public String getName() {
-        return name;
+        return this.name;
     }
 
     public void setName(String name) {
@@ -39,15 +42,23 @@ public class Library implements Serializable {
     }
 
     public String getVersion() {
-        return version;
+        return this.version;
     }
 
     public void setVersion(String version) {
         this.version = version;
     }
+    
+    public int getCriticalVulnerabilityCount() {
+        return this.criticalVulnerabilityCount;
+    }
+
+    public void setCriticalVulnerabilityCount(int criticalVulnerabilityCount) {
+        this.criticalVulnerabilityCount = criticalVulnerabilityCount;
+    }
 
     public int getHighVulnerabilityCount() {
-        return highVulnerabilityCount;
+        return this.highVulnerabilityCount;
     }
 
     public void setHighVulnerabilityCount(int highVulnerabilityCount) {
@@ -55,7 +66,7 @@ public class Library implements Serializable {
     }
 
     public int getMediumVulnerabilityCount() {
-        return mediumVulnerabilityCount;
+        return this.mediumVulnerabilityCount;
     }
 
     public void setMediumVulnerabilityCount(int mediumVulnerabilityCount) {
@@ -63,7 +74,7 @@ public class Library implements Serializable {
     }
 
     public int getLowVulnerabilityCount() {
-        return lowVulnerabilityCount;
+        return this.lowVulnerabilityCount;
     }
 
     public void setLowVulnerabilityCount(int lowVulnerabilityCount) {
@@ -71,7 +82,7 @@ public class Library implements Serializable {
     }
 
     public String getNewestVersion() {
-        return newestVersion;
+        return this.newestVersion;
     }
 
     public void setNewestVersion(String newestVersion) {
@@ -79,7 +90,7 @@ public class Library implements Serializable {
     }
 
     public String getNewestVersionReleaseDate() {
-        return newestVersionReleaseDate;
+        return this.newestVersionReleaseDate;
     }
 
     public void setNewestVersionReleaseDate(String newestVersionReleaseDate) {
@@ -87,7 +98,7 @@ public class Library implements Serializable {
     }
 
     public int getNumberOfVersionsSinceLastUpdate() {
-        return numberOfVersionsSinceLastUpdate;
+        return this.numberOfVersionsSinceLastUpdate;
     }
 
     public void setNumberOfVersionsSinceLastUpdate(int numberOfVersionsSinceLastUpdate) {
@@ -95,7 +106,7 @@ public class Library implements Serializable {
     }
 
     public int getConfidenceLevel() {
-        return confidenceLevel;
+        return this.confidenceLevel;
     }
 
     public void setConfidenceLevel(int confidenceLevel) {
