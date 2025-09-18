@@ -1,14 +1,40 @@
 package com.cx.restclient.sast.dto;
 
+import com.cx.restclient.ast.dto.common.ScanConfig;
+import com.cx.restclient.common.UrlUtils;
+import com.cx.restclient.configuration.CxScanConfig;
 import com.cx.restclient.cxArm.dto.Policy;
-import com.cx.restclient.cxArm.dto.Violation;
+import com.cx.restclient.dto.LoginSettings;
+import com.cx.restclient.dto.Results;
+import com.cx.restclient.dto.TokenLoginResponse;
+import com.cx.restclient.exception.CxClientException;
+import com.cx.restclient.httpClient.CxHttpClient;
+import com.cx.restclient.osa.dto.ClientType;
+import com.cx.restclient.sast.dto.CxXMLResults.Query;
+import com.cx.restclient.sast.utils.LegacyClient;
 
+
+import org.apache.commons.codec.binary.Base64;
+import org.apache.commons.lang3.StringUtils;
+import org.json.JSONObject;
+
+
+import java.io.IOException;
 import java.io.Serializable;
+import java.net.MalformedURLException;
 import java.text.DateFormat;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
 import java.util.*;
 
+
+import static com.cx.restclient.common.CxPARAM.AUTHENTICATION;
+import static com.cx.restclient.cxArm.utils.CxARMUtils.getPolicyList;
 import static com.cx.restclient.sast.utils.SASTParam.PROJECT_LINK_FORMAT;
 import static com.cx.restclient.sast.utils.SASTParam.SCAN_LINK_FORMAT;
 
@@ -16,16 +42,18 @@ import static com.cx.restclient.sast.utils.SASTParam.SCAN_LINK_FORMAT;
 /**
  * Created by Galn on 05/02/2018.
  */
-public class SASTResults implements Serializable {
+public class SASTResults extends Results implements Serializable {
 
     private long scanId;
-
+    private static final String DEFAULT_AUTH_API_PATH = "CxRestApi/auth/" + AUTHENTICATION;
     private boolean sastResultsReady = false;
     private int high = 0;
+    private int critical = 0;
     private int medium = 0;
     private int low = 0;
     private int information = 0;
 
+    private int newCritical = 0;
     private int newHigh = 0;
     private int newMedium = 0;
     private int newLow = 0;
@@ -35,12 +63,31 @@ public class SASTResults implements Serializable {
     private String sastProjectLink;
     private String sastPDFLink;
 
-    private String scanStart;
-    private String scanTime;
-    private String scanStartTime;
-    private String scanEndTime;
+    private String scanStart = "";
+    private String scanTime = "";
+    private String scanStartTime = "";
+    private String scanEndTime = "";
+    private String sastLanguage="en-US";
+  
+    private Map<String,String> languageMap;
+  
+	public Map<String, String> getLanguageMap() {
+		return languageMap;
+	}
 
-    private String filesScanned;
+	public void setLanguageMap(Map<String, String> languageMap) {
+		this.languageMap = languageMap;
+	}
+	
+	public String getSastLanguage() {
+		return sastLanguage;
+	}
+
+	public void setSastLanguage(String sastLanguage) {
+		this.sastLanguage = sastLanguage;
+	}
+
+	private String filesScanned;
     private String LOC;
     private List<CxXMLResults.Query> queryList;
 
@@ -48,21 +95,26 @@ public class SASTResults implements Serializable {
     private byte[] PDFReport;
     private String pdfFileName;
 
-    private List<String> sastPolicies = new ArrayList<>();
-    private List<Violation> sastViolations = new ArrayList<>();
-
+    private List<Policy> sastPolicies = new ArrayList<>();
 
     public enum Severity {
-        High, Medium, Low, Information;
-    }
+    	Critical, High, Medium, Low, Information;
 
-    public void setScanDetailedReport(CxXMLResults reportObj) {
-        this.scanStart = reportObj.getScanStart();
+
+    }
+    
+
+    public void setScanDetailedReport(CxXMLResults reportObj,CxScanConfig config) throws IOException {
+    	
+    	setLanguageEquivalent(sastLanguage);
+    	
+    	this.scanStart = reportObj.getScanStart();
         this.scanTime = reportObj.getScanTime();
-        setScanStartEndDates(this.scanStart, this.scanTime);
+        setScanStartEndDates(this.scanStart, this.scanTime,sastLanguage);
         this.LOC = reportObj.getLinesOfCodeScanned();
         this.filesScanned = reportObj.getFilesScanned();
-
+        
+        
         for (CxXMLResults.Query q : reportObj.getQuery()) {
             List<CxXMLResults.Query.Result> qResult = q.getResult();
             for (int i = 0; i < qResult.size(); i++) {
@@ -72,6 +124,10 @@ public class SASTResults implements Serializable {
                 } else if ("New".equals(result.getStatus())) {
                     Severity sev = Severity.valueOf(result.getSeverity());
                     switch (sev) {
+
+                    	case Critical:
+                    		newCritical++;
+                    		break;
                         case High:
                             newHigh++;
                             break;
@@ -90,15 +146,47 @@ public class SASTResults implements Serializable {
         }
         this.queryList = reportObj.getQuery();
     }
-
+        
+    /* 
+     *It will create a map for lanaguage specific severity 
+     * */ 
+	private void setLanguageEquivalent(String sastLanguage) {
+		//Setting sast language equivalent for HTML Report 
+		if(sastLanguage!=null){
+		Locale l = Locale.forLanguageTag(sastLanguage);
+		final String languageTag = StringUtils.upperCase(l.getLanguage()+ l.getCountry());
+		
+        languageMap = new HashMap<String,String>();
+        SupportedLanguage lang = SupportedLanguage.valueOf(languageTag);
+        languageMap.put("Critical", lang.getCritical());
+        languageMap.put("High", lang.getHigh());
+        languageMap.put("Medium", lang.getMedium());
+        languageMap.put("Low", lang.getLow());
+		}
+	}
+	
+	 public String encodeXSS(String injection) {
+		 String lt="<";
+		 String gt=">";
+		 String ap="\'";
+		 String ic="\"";
+		 injection=injection.replace(lt, "&lt;").replace(gt, "&gt;").replace(ap, "&#39;").replace(ic,"&#34;");
+		 return injection;
+	 }
     public void setResults(long scanId, SASTStatisticsResponse statisticsResults, String url, long projectId) {
         setScanId(scanId);
+        setCritical(statisticsResults.getCriticalSeverity());
         setHigh(statisticsResults.getHighSeverity());
         setMedium(statisticsResults.getMediumSeverity());
         setLow(statisticsResults.getLowSeverity());
+        setCritical(statisticsResults.getCriticalSeverity());
         setInformation(statisticsResults.getInfoSeverity());
         setSastScanLink(url, scanId, projectId);
         setSastProjectLink(url, projectId);
+    }
+
+    public void addPolicy(Policy policy) {
+        this.sastPolicies.addAll(getPolicyList(policy));
     }
 
     public long getScanId() {
@@ -107,6 +195,14 @@ public class SASTResults implements Serializable {
 
     public void setScanId(long scanId) {
         this.scanId = scanId;
+    }
+    
+    public int getCritical() {
+        return critical;
+    }
+
+    public void setCritical(int critical) {
+        this.critical = critical;
     }
 
     public int getHigh() {
@@ -139,6 +235,14 @@ public class SASTResults implements Serializable {
 
     public void setInformation(int information) {
         this.information = information;
+    }
+    
+    public int getNewCritical() {
+        return newCritical;
+    }
+
+    public void setNewCritical(int newCritical) {
+        this.newCritical = newCritical;
     }
 
     public int getNewHigh() {
@@ -294,17 +398,16 @@ public class SASTResults implements Serializable {
     }
 
     public boolean hasNewResults() {
-        return newHigh + newMedium + newLow > 0;
+        return newCritical + newHigh + newMedium + newLow > 0;
     }
 
-    private void setScanStartEndDates(String scanStart, String scanTime) {
+    private void setScanStartEndDates(String scanStart, String scanTime, String lang) {
 
         try {
             //turn strings to date objects
-            Date scanStartDate = createStartDate(scanStart);
-            Date scanTimeDate = createTimeDate(scanTime);
-            Date scanEndDate = createEndDate(scanStartDate, scanTimeDate);
-
+            LocalDateTime scanStartDate = createStartDate(scanStart, lang);
+            LocalTime scanTimeDate = createTimeDate(scanTime);
+            LocalDateTime scanEndDate = createEndDate(scanStartDate, scanTimeDate);
             //turn dates back to strings
             String scanStartDateFormatted = formatToDisplayDate(scanStartDate);
             String scanEndDateFormatted = formatToDisplayDate(scanEndDate);
@@ -312,63 +415,57 @@ public class SASTResults implements Serializable {
             //set sast scan result object with formatted strings
             this.scanStartTime = scanStartDateFormatted;
             this.scanEndTime = scanEndDateFormatted;
-
         } catch (Exception ignored) {
             //ignored
+       	 ignored.printStackTrace();
         }
 
     }
 
-    private String formatToDisplayDate(Date date) {
-        //"26/2/17 12:17"
-        String displayDatePattern = "dd/MM/yy HH:mm";
-        Locale locale = Locale.ENGLISH;
-
-        return new SimpleDateFormat(displayDatePattern, locale).format(date);
+    private String formatToDisplayDate(LocalDateTime date) throws ParseException{
+    	 String displayDatePattern = "dd/MM/yy HH:mm:ss";
+    	return date.format(DateTimeFormatter.ofPattern(displayDatePattern));
     }
 
-    private Date createStartDate(String scanStart) throws ParseException {
-        //"Sunday, February 26, 2017 12:17:09 PM"
-        String oldPattern = "EEEE, MMMM dd, yyyy hh:mm:ss a";
-        Locale locale = Locale.ENGLISH;
+    
+    /*
+     * Convert localized date to english date
+     */
+    private LocalDateTime createStartDate(String scanStart, String langTag) throws Exception {
+    	LocalDateTime startDate = LocalDateTime.now();
+    	
+		Locale l = Locale.forLanguageTag(langTag);
+		try {
+	   	   	  final String languageTag =  StringUtils.upperCase(l.getLanguage() + l.getCountry());
+	    	  final DateTimeFormatter formatter = new DateTimeFormatterBuilder()
+	    	             .parseCaseInsensitive()
+	    	             .appendPattern(SupportedLanguage.valueOf(languageTag).getDatePattern())
+	    	             .toFormatter(l);
+				
+	    	  		
+	    	 startDate = LocalDateTime.parse(scanStart, formatter);
+			} catch (Exception ignored) {
 
-        DateFormat oldDateFormat = new SimpleDateFormat(oldPattern, locale);
-
-        return oldDateFormat.parse(scanStart);
+		    }
+		
+        return startDate;
     }
 
-    private Date createTimeDate(String scanTime) throws ParseException {
-        //"00h:00m:30s"
-        String oldPattern = "HH'h':mm'm':ss's'";
-
-        DateFormat oldTimeFormat = new SimpleDateFormat(oldPattern);
-        oldTimeFormat.setTimeZone(TimeZone.getTimeZone("UTC"));
-
-        return oldTimeFormat.parse(scanTime);
+    private LocalTime createTimeDate(String hhmmss) throws ParseException {
+    	LocalTime scanTime = LocalTime.parse(hhmmss,DateTimeFormatter.ofPattern("HH'h':mm'm':ss's'"));
+    	return scanTime;
     }
 
-    private Date createEndDate(Date scanStartDate, Date scanTimeDate) {
-        long time /*no c*/ = scanStartDate.getTime() + scanTimeDate.getTime();
-        return new Date(time);
+    private LocalDateTime createEndDate(LocalDateTime scanStartDate, LocalTime scanTime) {
+        return  scanStartDate.plusHours(scanTime.getHour()).plusMinutes(scanTime.getMinute()).plusSeconds(scanTime.getSecond());
     }
 
-    public List<Violation> getSastViolations() {
-        return sastViolations;
-    }
-
-    public void setSastViolations(List<Violation> sastViolations) {
-        this.sastViolations = sastViolations;
-    }
-
-    public void addAllViolations(List<Violation> violations) {
-        this.sastViolations.addAll(violations);
-    }
-
-    public List<String> getSastPolicies() {
+    public List<Policy> getSastPolicies() {
         return sastPolicies;
     }
 
-    public void setSastPolicies(List<String> sastPolicies) {
+    public void setSastPolicies(List<Policy> sastPolicies) {
         this.sastPolicies = sastPolicies;
     }
+
 }
