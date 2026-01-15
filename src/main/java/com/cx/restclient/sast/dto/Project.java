@@ -1,5 +1,8 @@
 package com.cx.restclient.sast.dto;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 /**
@@ -8,10 +11,33 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class Project {
     private long id;
+    private String owner;
     private String name;
     private String teamId;
     private boolean isPublic;
+    private List<ProjectLevelCustomFields> customFields;
 
+    public boolean isPublic() {
+        return isPublic;
+    }
+
+    public void setPublic(boolean aPublic) {
+        isPublic = aPublic;
+    }
+
+    public ArrayList<ProjectLevelCustomFields> getCustomFields() {
+        if (customFields instanceof ArrayList) {
+            return (ArrayList<ProjectLevelCustomFields>) customFields;
+        } else if (customFields != null) {
+            return new ArrayList<>(customFields);
+        } else {
+            return new ArrayList<>();
+        }
+    }
+    public void setCustomFields(ArrayList<ProjectLevelCustomFields> customFields) {
+        this.customFields = customFields;
+    }
+    
     public long getId() {
         return id;
     }
@@ -43,4 +69,13 @@ public class Project {
     public void setIsPublic(boolean isPublic) {
         this.isPublic = isPublic;
     }
+
+    public String getOwner() {
+        return owner;
+    }
+
+    public void setOwner(String owner) {
+        this.owner = owner;
+    }
+    
 }
